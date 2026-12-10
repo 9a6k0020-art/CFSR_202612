@@ -27,7 +27,7 @@ def predict_defect(image: Image.Image):
     if std_val < 10 or mean_val < 15 or mean_val > 240:
         return "無數據/無法辨識", 0.0
     
-    # 根據影像數值隨機/規則模擬出幾種常見的銀熔焱陷
+    # 根據影像數值隨機/規則模擬出幾種常見的缺陷
     hash_val = int(mean_val + std_val) % 4
     defects = {
         0: ("正常 (Normal)", 0.95),
@@ -51,7 +51,7 @@ if menu == "單張圖片辨識":
         image = Image.open(uploaded_file)
         st.image(image, caption='上傳的圖片', use_container_width=True)
         
-        st.write("⏳ 正在進行焱陷分析...")
+        st.write("⏳ 正在進行分析...")
         progress_bar = st.progress(0)
         for percent_complete in range(100):
             time.sleep(0.005)
