@@ -5,7 +5,7 @@ from PIL import Image
 import time
 
 # 設定網頁標題與版面
-st.set_page_config(page_title="銅箔表面缺陷辨識系統 PRO", layout="centered", page_icon="🔍")
+st.set_page_config(page_title="銅箔表面缺陷辨識系統", layout="centered", page_icon="🔍")
 
 # 注入自訂 CSS 美化 UI
 st.markdown("""
@@ -50,7 +50,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.title("🔍 銅箔表面缺陷辨識系統 PRO")
-st.write("歡迎使用工業級檢測系統。請選擇**批次上傳歷史圖片**或**啟用手機鏡頭拍照**進行即時缺陷辨識。")
+st.write("歡迎使用 「兩光牌」檢測系統。請選擇**批次上傳歷史圖片**或**啟用手機鏡頭拍照**進行即時缺陷辨識。")
 
 # 初始化 Session State 用於儲存歷史統計數據與相機開啟狀態
 if "history" not in st.session_state:
@@ -111,7 +111,7 @@ st.sidebar.header("⚙️ 功能選單")
 menu = st.sidebar.selectbox("選擇頁面", ["📷 即時檢測（上傳/拍照）", "📊 歷史統計數據"])
 
 if menu == "📷 即時檢測（上傳/拍照）":
-    # 區塊 1: 手機/相機直接拍摄功能 (改為點擊按鈕才開啟，不持續佔用鏡頭)
+    # 區塊 1: 手機/相機直接拍攝功能 (改為點擊按鈕才開啟，不持續佔用鏡頭)
     st.markdown("### 📱 手機拍照上傳")
     
     if not st.session_state.use_camera:
