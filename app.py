@@ -86,4 +86,4 @@ elif menu == "歷史數據統計":
         st.bar_chart(chart_data)
 
 # 頁尾說明
-st.sidebar.info("💡 提示：本網頁已為 Unity 串接做好準備。您可以透過 HTTP POST 將圖片傳送至此後端 API，回傳預測結果 JSON。")
+st.sidebar.info("💡 提示：本網頁已為 串接做好準備。您可以透過 HTTP POST 將圖片傳送至此後端 API，回傳預測結果 JSON。")
