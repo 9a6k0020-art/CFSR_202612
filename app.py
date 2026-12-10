@@ -50,11 +50,13 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.title("🔍 銅箔表面缺陷辨識系統 PRO")
-st.write("歡迎使用工業級檢測系統。請選擇**批次上傳歷史圖片**或**使用手機鏡頭拍照**進行即時缺陷辨識。")
+st.write("歡迎使用工業級檢測系統。請選擇**批次上傳歷史圖片**或**啟用手機鏡頭拍照**進行即時缺陷辨識。")
 
-# 初始化 Session State 用於儲存歷史統計數據
+# 初始化 Session State 用於儲存歷史統計數據與相機開啟狀態
 if "history" not in st.session_state:
     st.session_state.history = []
+if "use_camera" not in st.session_state:
+    st.session_state.use_camera = False
 
 # 核心辨識函數
 def predict_defect(image: Image.Image):
@@ -109,12 +111,23 @@ st.sidebar.header("⚙️ 功能選單")
 menu = st.sidebar.selectbox("選擇頁面", ["📷 即時檢測（上傳/拍照）", "📊 歷史統計數據"])
 
 if menu == "📷 即時檢測（上傳/拍照）":
-    # 區塊 1: 手機/相機直接拍摄功能
+    # 區塊 1: 手機/相機直接拍摄功能 (改為點擊按鈕才開啟，不持續佔用鏡頭)
     st.markdown("### 📱 手機拍照上傳")
-    camera_image = st.camera_input("請對準銅箔表面進行拍攝")
-    if camera_image is not None:
-        st.write("📸 偵測到相機拍攝畫面：")
-        run_analysis(camera_image, "Camera_Capture.png")
+    
+    if not st.session_state.use_camera:
+        if st.button("📸 啟用相機拍照功能"):
+            st.session_state.use_camera = True
+            st.rerun()
+    else:
+        if st.button("🛑 關閉相機功能"):
+            st.session_state.use_camera = False
+            st.rerun()
+            
+        st.info("💡 瀏覽器在此時會向您要求相機存取權限，請點擊『允許』以利拍攝。")
+        camera_image = st.camera_input("請對準銅箔表面並按下拍攝鈕")
+        if camera_image is not None:
+            st.write("📸 偵測到相機拍攝畫面：")
+            run_analysis(camera_image, "Camera_Capture.png")
         
     # 區塊 2: 多檔案上傳功能
     st.markdown("--- ")
