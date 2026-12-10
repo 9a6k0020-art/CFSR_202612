@@ -7,10 +7,10 @@ import seaborn as sns
 import time
 
 # 設定網頁標題與面版
-st.set_page_config(page_title="銀熔表面焱陷舐艘甲異", layout="centered")
+st.set_page_config(page_title="銅箔表面缺陷辨", layout="centered")
 
-st.title("  銀熔表面焱陷舐艘甲異")
-st.write("上傳銀熔表面影像，系統將自動分析並辨識表面焱陷（如劃傷、針孔、氧化等）。")
+st.title("  銅箔表面缺陷辨")
+st.write("上傳表面影像，系統將自動分析並辨識表面（如劃傷、針孔、氧化等）。")
 
 # 初始化 Session State 用於儲存歷史統計數據
 if 'history' not in st.session_state:
@@ -81,7 +81,7 @@ elif menu == "歷史數據統計":
         st.dataframe(df)
         
         # 繪製焱陷分布統計圖
-        st.write("### 焱陷類型分佈圖")
+        st.write("### 缺陷類型分佈圖")
         fig, ax = plt.subplots()
         sns.countplot(data=df, x='辨識結果', ax=ax, palette='Set2')
         plt.xticks(rotation=45)
