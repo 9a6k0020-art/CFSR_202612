@@ -7,9 +7,9 @@ import seaborn as sns
 import time
 
 # 設定網頁標題與面版
-st.set_page_config(page_title="銅箔表面缺陷辨", layout="centered")
+st.set_page_config(page_title="銅箔表面缺陷辨識", layout="centered")
 
-st.title("  銅箔表面缺陷辨")
+st.title("  銅箔表面缺陷辨識")
 st.write("上傳表面影像，系統將自動分析並辨識表面（如劃傷、針孔、氧化等）。")
 
 # 初始化 Session State 用於儲存歷史統計數據
@@ -43,8 +43,8 @@ st.sidebar.header("功能選單")
 menu = st.sidebar.selectbox("選擇頁面", ["單張圖片辨識", "歷史數據統計"])
 
 if menu == "單張圖片辨識":
-    st.subheader("὏1 上傳銀熔圖片")
-    uploaded_file = st.file_uploader("選擇一張 JPG, JPEG 戕 PNG 圖片...", type=["jpg", "jpeg", "png"])
+    st.subheader(" 上傳圖片")
+    uploaded_file = st.file_uploader("選擇一張 JPG, JPEG 或 PNG 圖片...", type=["jpg", "jpeg", "png"])
     
     if uploaded_file is not None:
         # 讀取圖片
@@ -72,7 +72,7 @@ if menu == "單張圖片辨識":
             st.session_state.history.append({"文件名": uploaded_file.name, "辨識結果": result, "置信度": confidence})
 
 elif menu == "歷史數據統計":
-    st.subheader("Ὄ8 辨識統計數據")
+    st.subheader("辨識統計數據")
     
     if len(st.session_state.history) == 0:
         st.info("目前尚無辨識紀錄，請先前往「單張圖片辨識」上傳圖片。")
@@ -80,7 +80,7 @@ elif menu == "歷史數據統計":
         df = pd.DataFrame(st.session_state.history)
         st.dataframe(df)
         
-        # 繪製焱陷分布統計圖
+        # 繪製分布統計圖
         st.write("### 缺陷類型分佈圖")
         fig, ax = plt.subplots()
         sns.countplot(data=df, x='辨識結果', ax=ax, palette='Set2')
