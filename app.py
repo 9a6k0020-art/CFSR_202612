@@ -89,9 +89,9 @@ def run_analysis(image_obj, name_label):
             
         result, confidence = predict_defect(img)
         
-        # 顯示美化卡片結果
-        st.markdown("<div class="card">", unsafe_allow_html=True)
-        st.markdown(f"<div class="result-title">📋 辨識結果: {result}</div>", unsafe_allow_html=True)
+        # 顯示美化卡片結果 (使用單引號包覆雙引號，避免 HTML 引號語法解析錯誤)
+        st.markdown('<div class="card">', unsafe_allow_html=True)
+        st.markdown(f'<div class="result-title">📋 辨識結果: {result}</div>', unsafe_allow_html=True)
         
         if result == "無數據/無法辨識":
             st.error("無法有效分析該圖片的表面特徵。")
