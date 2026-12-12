@@ -82,7 +82,7 @@ def image_to_base64(image: Image.Image):
 # 新增：從 Google Sheets 拉取歷史紀錄的 GET 方法
 def fetch_history_from_sheets():
     if not gas_url:
-        return []
+        return [], "請在側邊欄設定有效的 Google Apps Script 網址。"
     try:
         # 發送 GET 請求向 GAS 讀取資料
         response = requests.get(gas_url, timeout=12)
@@ -98,10 +98,13 @@ def fetch_history_from_sheets():
                         "辨識結果 (Result)": row.get("result", ""),
                         "置信度 (Confidence)": row.get("confidence", "")
                     })
-                return formatted_records
-        return []
+                return formatted_records, "成功同步雲端數據！"
+            else:
+                return [], f"回傳格式不符，預期為陣列清單，但收到：{type(data)}"
+        else:
+            return [], f"連線失敗，狀態代碼：{response.status_code}。請確認您的 GAS 程式已設定「所有人」皆可存取。"
     except Exception as e:
-        return []
+        return [], f"同步時發生錯誤：{str(e)}"
 
 # Gemini 辨識邏輯
 def predict_defect_gemini(image: Image.Image, key: str):
@@ -290,18 +293,30 @@ if menu == "📷 即時檢測（上傳/拍照）":
 
 elif menu == "📊 歷史統計數據":
     st.subheader("📈 雲端同步歷史紀錄")
-    with st.spinner("正在同步 Google Sheets 雲端資料庫..."):
-        cloud_history = fetch_history_from_sheets()
     
-    if cloud_history:
-        # 更新本地 session_state 以防止再次發送重複請求
-        st.session_state.history = cloud_history
-        st.success("✅ 雲端歷史紀錄已成功同步！")
+    # 顯示目前設定的 API 網址，幫助除錯
+    st.info(f"📡 當前雲端 API 連線網址為：\n`{gas_url}`")
+    
+    # 新增手動同步按鈕
+    col1, col2 = st.columns([1, 3])
+    with col1:
+        sync_btn = st.button("🔄 點此同步雲端數據")
+    
+    # 首次進入或點選同步時載入資料
+    if sync_btn or not st.session_state.history:
+        with st.spinner("正在連線 Google Sheets 資料庫獲取歷史記錄..."):
+            cloud_history, msg = fetch_history_from_sheets()
+            if cloud_history:
+                st.session_state.history = cloud_history
+                st.success(f"✅ {msg} (共 {len(cloud_history)} 筆)")
+            else:
+                st.warning(f"⚠️ {msg}")
     
     if not st.session_state.history:
-        st.info("目前雲端或本地暫無辨識紀錄。請先前往檢測頁面進行拍照或上傳。")
+        st.info("🔍 目前尚無歷史數據。請先至檢測頁面進行辨識。")
     else:
         df = pd.DataFrame(st.session_state.history)
+        st.write("### 📋 所有辨識歷史清單")
         st.dataframe(df)
 
         st.write("### 📊 缺陷類型分佈圖")
