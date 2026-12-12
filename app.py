@@ -13,7 +13,7 @@ from datetime import datetime
 st.set_page_config(page_title="銅箔表面缺陷辨識系統 PRO", layout="centered", page_icon="🔍")
 
 # 動態注入由 Colab 產生的 CSS 安全程式碼
-custom_css = "<style>\n.main { background-color: #f8f9fa; }\nh1 { color: #1E3A8A; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 700; text-align: center; }\n.stButton>button { background-color: #1E3A8A; color: white; border-radius: 8px; border: none; padding: 0.5rem 1rem; transition: all 0.3s ease; width: 100%; }\n.stButton>button:hover { background-color: #3B82F6; transform: translateY(-2px); }\n.card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 24px; border-left: 5px solid #1E3A8A; }\n.result-title { font-size: 20px; font-weight: bold; color: #1E3A8A; margin-bottom: 10px; }\n.custom-logo-title { font-size: 38px; font-weight: 800; color: #1E3A8A; text-align: center; margin-bottom: 5px; text-shadow: 1px 1px 10px rgba(30, 58, 138, 0.15); }\n.custom-logo-icon { font-size: 55px; display: block; text-align: center; margin-bottom: 15px; filter: drop-shadow(0px 4px 8px rgba(30, 58, 138, 0.3)); }\n{data-testid='stSidebarCollapseButton'} { background-color: #1E3A8A !important; color: white !important; border-radius: 50% !important; width: 45px !important; height: 45px !important; display: flex !important; align-items: center !important; justify-content: center !important; box-shadow: 0px 4px 10px rgba(30, 58, 138, 0.3) !important; transition: all 0.3s ease !important; }\n{data-testid='stSidebarCollapseButton'}:hover { background-color: #3B82F6 !important; transform: scale(1.1) !important; }\n{data-testid='stSidebarCollapseButton'} svg { width: 26px !important; height: 26px !important; fill: white !important; }\n</style>"
+custom_css = "<style>\n.main { background-color: #f8f9fa; }\nh1 { color: #1E3A8A; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 700; text-align: center; }\n.stButton>button { background-color: #1E3A8A; color: white; border-radius: 8px; border: none; padding: 0.6rem 1rem; transition: all 0.3s ease; width: 100%; font-size: 16px; min-height: 48px; }\n.stButton>button:hover { background-color: #3B82F6; transform: translateY(-2px); }\n.card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; border-left: 5px solid #1E3A8A; }\n.result-title { font-size: 20px; font-weight: bold; color: #1E3A8A; margin-bottom: 10px; }\n.custom-logo-title { font-size: 32px; font-weight: 800; color: #1E3A8A; text-align: center; margin-bottom: 5px; text-shadow: 1px 1px 10px rgba(30, 58, 138, 0.15); }\n.custom-logo-icon { font-size: 48px; display: block; text-align: center; margin-bottom: 10px; filter: drop-shadow(0px 4px 8px rgba(30, 58, 138, 0.3)); }\n{data-testid='stSidebarCollapseButton'} { background-color: #1E3A8A !important; color: white !important; border-radius: 50% !important; width: 45px !important; height: 45px !important; display: flex !important; align-items: center !important; justify-content: center !important; box-shadow: 0px 4px 10px rgba(30, 58, 138, 0.3) !important; transition: all 0.3s ease !important; }\n{data-testid='stSidebarCollapseButton'}:hover { background-color: #3B82F6 !important; transform: scale(1.1) !important; }\n{data-testid='stSidebarCollapseButton'} svg { width: 26px !important; height: 26px !important; fill: white !important; }\n@media (max-width: 768px) { .custom-logo-title { font-size: 22px !important; } .custom-logo-icon { font-size: 38px !important; } .card { padding: 14px !important; margin-bottom: 12px !important; box-shadow: none !important; border: 1px solid #e5e7eb !important; border-left: 5px solid #1E3A8A !important; } .stButton>button { font-size: 15px !important; min-height: 44px !important; } .stButton>button:hover { transform: none !important; } {data-testid='stSidebarCollapseButton'}:hover { transform: none !important; background-color: #1E3A8A !important; } }\n</style>"
 st.markdown(custom_css, unsafe_allow_html=True)
 
 # 側邊欄與 Session State 初始化
@@ -29,15 +29,13 @@ st.markdown('<div class="custom-logo-icon">🔍</div>', unsafe_allow_html=True)
 st.markdown('<div class="custom-logo-title">銅箔表面缺陷辨識系統 PRO</div>', unsafe_allow_html=True)
 st.write("<div style='text-align: center; color: #4B5563; margin-bottom: 25px;'>本系統支持 <b>Qwen2.5-VL</b> 及輕量高效的 <b>Gemini 2.5 Flash</b> 雙視覺大模型，並自動同步數據至 <b>Google Sheets 雲端資料庫</b>。</div>", unsafe_allow_html=True)
 
-# 側邊欄按鈕切換設定 (取代原本的下拉選單)
+# 側邊欄按鈕切換設定
 st.sidebar.header("⚙️ 功能導覽")
 
-# 即時檢測頁面切換按鈕
 if st.sidebar.button("📷 前往即時檢測", use_container_width=True):
     st.session_state.current_page = "即時檢測"
     st.rerun()
 
-# 歷史統計頁面切換按鈕
 if st.sidebar.button("📊 前往歷史統計", use_container_width=True):
     st.session_state.current_page = "歷史統計"
     st.rerun()
@@ -46,10 +44,8 @@ st.sidebar.markdown("--- ")
 st.sidebar.header("⚙️ 模型設定")
 model_choice = st.sidebar.selectbox("選擇辨識模型", ["Gemini 2.5 Flash", "Qwen 2.5 VL"])
 
-# 為了安全性，您可以選擇在下方直接貼上您的金鑰（亦可留空走本機模擬系統）
+# 金鑰留空走本機模擬系統
 api_key = ""
-
-# Google Sheets 後台預設 API 網址 (已從前端側邊欄移除)
 gas_url = "https://script.google.com/macros/s/AKfycbxGrq40xMuAGMXG7PKx3RAKrez5Y3p3uocBT1CwHfqpWRFIVayeBxS_-8By7QErY7fhLg/exec"
 
 def fetch_history_from_sheets():
@@ -107,7 +103,6 @@ def run_analysis(image_obj, name_label):
         with st.spinner("正在辨識... "):
             result, err = predict_defect_gemini(img, api_key) if "Gemini" in model_choice else (None, "Qwen")
             if result is None:
-                # 靜默執行本機加速辨識，移除前台「已啟動本機加速辨識」字樣
                 result, confidence = run_simulation(img)
             else:
                 confidence = err
@@ -129,7 +124,7 @@ def run_analysis(image_obj, name_label):
     except Exception as e:
         st.error(str(e))
 
-# 路由控制：根據 Session State 顯示當前頁面
+# 路由控制
 if st.session_state.current_page == "即時檢測":
     st.markdown("--- ")
     st.subheader("📷 即時檢測頁面")
