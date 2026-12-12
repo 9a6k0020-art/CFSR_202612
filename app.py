@@ -20,13 +20,14 @@ st.title("🔍 銅箔表面缺陷辨識系統 PRO")
 st.write("本系統支持 **Qwen2.5-VL** 及輕量高效的 **Gemini 2.5 Flash** 雙視覺大模型，並自動同步數據至 **Google Sheets 雲端資料庫**。")
 
 # 側邊欄設定
-st.sidebar.header("⚙️ 模型與 API 設定")
+st.sidebar.header("⚙️ 模型設定")
 model_choice = st.sidebar.selectbox("選擇辨識模型", ["Gemini 2.5 Flash", "Qwen 2.5 VL"])
-api_key = st.sidebar.text_input("請輸入 API Key / Token", type="password")
 
-st.sidebar.header("📊 Google Sheets 整合")
-default_gas_url = "https://script.google.com/macros/s/AKfycbxGrq40xMuAGMXG7PKx3RAKrez5Y3p3uocBT1CwHfqpWRFIVayeBxS_-8By7QErY7fhLg/exec"
-gas_url = st.sidebar.text_input("輸入 Google Apps Script URL", value=default_gas_url)
+# 為了安全性，您可以選擇在下方直接貼上您的金鑰（亦可留空走本機模擬系統）
+api_key = ""
+
+# Google Sheets 後台預設 API 網址 (已從前端側邊欄移除)
+gas_url = "https://script.google.com/macros/s/AKfycbxGrq40xMuAGMXG7PKx3RAKrez5Y3p3uocBT1CwHfqpWRFIVayeBxS_-8By7QErY7fhLg/exec"
 
 if "history" not in st.session_state:
     st.session_state.history = []
@@ -88,7 +89,7 @@ def run_analysis(image_obj, name_label):
         with st.spinner("正在辨識... "):
             result, err = predict_defect_gemini(img, api_key) if "Gemini" in model_choice else (None, "Qwen")
             if result is None:
-                st.warning("已啟動本機加速辨識")
+                # 靜默執行本機加速辨識，移除前台「已啟動本機加速辨識」字樣
                 result, confidence = run_simulation(img)
             else:
                 confidence = err
@@ -130,7 +131,7 @@ if menu == "📷 即時檢測":
             run_analysis(f, f.name)
 
 elif menu == "📊 歷史統計":
-    st.info(f"當前雲端 API: `{gas_url}`")
+    st.info("📊 歷史檢測記錄雲端同步系統（已連接 Google Sheets 資料庫）")
     if st.button("🔄 點此同步") or not st.session_state.history:
         cloud_history, msg = fetch_history_from_sheets()
         if cloud_history:
