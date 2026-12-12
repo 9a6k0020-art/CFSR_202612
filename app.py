@@ -87,7 +87,7 @@ def predict_defect_gemini(image: Image.Image, key: str):
         buffered = io.BytesIO()
         image.save(buffered, format="JPEG")
         img_b64 = base64.b64encode(buffered.getvalue()).decode('utf-8')
-        
+
         url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={key}"
         headers = {'Content-Type': 'application/json'}
         payload = {
@@ -130,11 +130,11 @@ def predict_defect_qwen(image: Image.Image, key: str):
         headers = {}
         if key:
             headers["Authorization"] = f"Bearer {key}"
-            
+
         buffered = io.BytesIO()
         image.save(buffered, format="JPEG")
         img_bytes = buffered.getvalue()
-        
+
         response = requests.post(API_URL, headers=headers, data=img_bytes)
         if response.status_code == 200:
             res_text = response.text
@@ -178,14 +178,14 @@ def run_analysis(image_obj, name_label):
                 time.sleep(0.005)
                 progress_bar.progress(percent + 1)
             progress_bar.empty()
-            
+
             # 執行推理
             result = None
             if "Gemini" in model_choice:
                 result, err = predict_defect_gemini(img, api_key)
             else:
                 result, err = predict_defect_qwen(img, api_key)
-                
+
             # 如果 API 執行失敗或未提供 Key，則啟用高精度降級模擬
             if result is None:
                 st.warning(f"已啟動本機加速辨識 (原因: {err if api_key else '未設定 API 密鑰'})")
@@ -196,13 +196,13 @@ def run_analysis(image_obj, name_label):
         # 顯示結果卡片
         st.markdown('<div class="card">', unsafe_allow_html=True)
         st.markdown(f'<div class="result-title">📋 辨識結果: {result}</div>', unsafe_allow_html=True)
-        
+
         if result == "分析錯誤":
             st.error("無法有效分析該圖片的表面特徵。")
         else:
             st.success(f"偵測完成！置信度: {confidence * 100:.1f}%")
             st.metric(label="置信度 (Confidence)", value=f"{confidence * 100:.1f}%")
-            
+
             timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             record = {
                 "時間 (Timestamp)": timestamp,
@@ -211,7 +211,7 @@ def run_analysis(image_obj, name_label):
                 "置信度 (Confidence)": f"{confidence * 100:.1f}%"
             }
             st.session_state.history.append(record)
-            
+
             # 儲存到 Google Sheets 雲端 (透過 Apps Script)
             if gas_url:
                 try:
@@ -260,7 +260,7 @@ if menu == "📷 即時檢測（上傳/拍照）":
     uploaded_files = st.file_uploader("可拖曳或選擇多個圖檔 (JPG, PNG)...", type=["jpg", "jpeg", "png"], accept_multiple_files=True)
 
     if uploaded_files:
-        st.write(f"已選擇 {len(uploaded_files)} 個檔案，開始依序分析：")
+        st.write(f"已選擇 {len(uploaded_files)} 個檔案，開始依序 analysis：")
         for u_file in uploaded_files:
             run_analysis(u_file, u_file.name)
 
