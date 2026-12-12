@@ -141,6 +141,7 @@ def predict_defect_gemini(image: Image.Image, key: str):
 
         url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={key}"
         headers = {"Content-Type": "application/json"}
+        # 轉義 JSON 內的引號避免字串中斷與 syntax 衝突
         payload = {
             "contents": [{
                 "parts": [
@@ -319,8 +320,7 @@ elif menu == "📊 歷史統計數據":
     st.subheader("📈 雲端同步歷史紀錄")
 
     # 顯示目前設定的 API 網址，幫助除錯
-    st.info(f"📡 當前雲端 API 連線網址為：
-`{gas_url}`")
+    st.info(f"📡 當前雲端 API 連線網址為：\n`{gas_url}`")
 
     # 新增手動同步按鈕
     col1, col2 = st.columns([1, 3])
