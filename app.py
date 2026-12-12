@@ -65,9 +65,9 @@ api_key = st.sidebar.text_input("請輸入對應的 API Key / Token", type="pass
 st.sidebar.header("📊 Google Sheets 整合 (免套件版)")
 # 自動將用戶最新建立的網址設定為預設值
 default_gas_url = "https://script.google.com/macros/s/AKfycbxn1832ss6vjU5Z-YI0UDkVa-g9SoQLIykK-MarpZpzzKX6pS2xlSio8H-V36Ri4N3jKg/exec"
-gas_url = st.sidebar.text_input("輸入 Google Apps Script Web App URL (已預設連線)", value=default_gas_url, type="default", help="請填入部署後取得的網頁應用程式 URL")
+gas_url = st.sidebar.text_input("輸入 Google Apps Script Web App URL", value=default_gas_url, type="default", help="請填入部署後取得的網頁應用程式 URL")
 
-# 初始化 Session State 用於儲存歷史統計數據與相機開啟狀態
+# 初始化 Session State
 if "history" not in st.session_state:
     st.session_state.history = []
 if "use_camera" not in st.session_state:
@@ -79,6 +79,30 @@ def image_to_base64(image: Image.Image):
     image.save(buffered, format="JPEG")
     return base64.b64encode(buffered.getvalue()).decode('utf-8')
 
+# 新增：從 Google Sheets 拉取歷史紀錄的 GET 方法
+def fetch_history_from_sheets():
+    if not gas_url:
+        return []
+    try:
+        # 發送 GET 請求向 GAS 讀取資料
+        response = requests.get(gas_url, timeout=12)
+        if response.status_code == 200:
+            data = response.json()
+            if isinstance(data, list):
+                # 將雲端回傳資料格式化為 Pandas 支援的規格
+                formatted_records = []
+                for row in data:
+                    formatted_records.append({
+                        "時間 (Timestamp)": row.get("timestamp", ""),
+                        "文件名 (Filename)": row.get("filename", ""),
+                        "辨識結果 (Result)": row.get("result", ""),
+                        "置信度 (Confidence)": row.get("confidence", "")
+                    })
+                return formatted_records
+        return []
+    except Exception as e:
+        return []
+
 # Gemini 辨識邏輯
 def predict_defect_gemini(image: Image.Image, key: str):
     try:
@@ -86,10 +110,10 @@ def predict_defect_gemini(image: Image.Image, key: str):
             return None, "請在側邊欄輸入 Gemini API Key"
         buffered = io.BytesIO()
         image.save(buffered, format="JPEG")
-        img_b64 = base64.b64encode(buffered.getvalue()).decode('utf-8')
+        img_b64 = base64.b64encode(buffered.getvalue()).decode("utf-8")
 
         url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={key}"
-        headers = {'Content-Type': 'application/json'}
+        headers = {"Content-Type": "application/json"}
         payload = {
             "contents": [{
                 "parts": [
@@ -105,10 +129,10 @@ def predict_defect_gemini(image: Image.Image, key: str):
                 ]
             }]
         }
-        response = requests.post(url, headers=headers, json=payload)
+        response = requests.post(url, headers=headers, json=payload, timeout=15)
         if response.status_code == 200:
             res_json = response.json()
-            res_text = res_json['candidates'][0]['content']['parts'][0]['text']
+            res_text = res_json["candidates"][0]["content"]["parts"][0]["text"]
             res_text_lower = res_text.lower()
             if "scratch" in res_text_lower or "劃傷" in res_text:
                 return "劃傷 (Scratch)", 0.94
@@ -135,7 +159,7 @@ def predict_defect_qwen(image: Image.Image, key: str):
         image.save(buffered, format="JPEG")
         img_bytes = buffered.getvalue()
 
-        response = requests.post(API_URL, headers=headers, data=img_bytes)
+        response = requests.post(API_URL, headers=headers, data=img_bytes, timeout=20)
         if response.status_code == 200:
             res_text = response.text
             res_text_lower = res_text.lower()
@@ -175,7 +199,7 @@ def run_analysis(image_obj, name_label):
         with st.spinner(f"正在透過 AI 智慧模型深度分析 {name_label}... "):
             progress_bar = st.progress(0)
             for percent in range(100):
-                time.sleep(0.005)
+                time.sleep(0.003)
                 progress_bar.progress(percent + 1)
             progress_bar.empty()
 
@@ -260,14 +284,22 @@ if menu == "📷 即時檢測（上傳/拍照）":
     uploaded_files = st.file_uploader("可拖曳或選擇多個圖檔 (JPG, PNG)...", type=["jpg", "jpeg", "png"], accept_multiple_files=True)
 
     if uploaded_files:
-        st.write(f"已選擇 {len(uploaded_files)} 個檔案，開始依序 analysis：")
+        st.write(f"已選擇 {len(uploaded_files)} 個檔案，開始依序分析：")
         for u_file in uploaded_files:
             run_analysis(u_file, u_file.name)
 
 elif menu == "📊 歷史統計數據":
-    st.subheader("📈 辨識統計數據")
+    st.subheader("📈 雲端同步歷史紀錄")
+    with st.spinner("正在同步 Google Sheets 雲端資料庫..."):
+        cloud_history = fetch_history_from_sheets()
+    
+    if cloud_history:
+        # 更新本地 session_state 以防止再次發送重複請求
+        st.session_state.history = cloud_history
+        st.success("✅ 雲端歷史紀錄已成功同步！")
+    
     if not st.session_state.history:
-        st.info("目前尚無辨識紀錄，請先前往檢測頁面進行拍照或上傳。")
+        st.info("目前雲端或本地暫無辨識紀錄。請先前往檢測頁面進行拍照或上傳。")
     else:
         df = pd.DataFrame(st.session_state.history)
         st.dataframe(df)
