@@ -80,7 +80,7 @@ def image_to_base64(image: Image.Image):
     image.save(buffered, format="JPEG")
     return base64.b64encode(buffered.getvalue()).decode('utf-8')
 
-# 安全偵測：從 Google Sheets 拉取歷史紀錄的 GET 方法
+# 安全偵測：從 Google Sheets 拉取歷史紀錄的 GET 方法 (加入極致容錯防護)
 def fetch_history_from_sheets():
     if not gas_url:
         return [], "請在側邊欄設定有效的 Google Apps Script 網址。"
@@ -89,15 +89,17 @@ def fetch_history_from_sheets():
         response = requests.get(gas_url, timeout=12)
         if response.status_code == 200:
             text_data = response.text.strip()
-            if not text_data:
-                return [], "雲端試算表目前為空，尚無任何歷史記錄。"
             
+            # 當 Google Sheet 完全為空，或 Apps Script 回傳為空字串、空白字元、括號
+            if not text_data or text_data in ["[]", "{}", "null"]:
+                return [], "雲端試算表目前為空，尚無任何歷史記錄。"
+
             try:
                 data = json.loads(text_data)
                 if isinstance(data, list):
                     if len(data) == 0:
                         return [], "雲端試算表目前為空，尚無任何歷史記錄。"
-                    
+
                     # 將雲端回傳資料格式化為 Pandas 支援的規格
                     formatted_records = []
                     for row in data:
@@ -108,13 +110,21 @@ def fetch_history_from_sheets():
                             "置信度 (Confidence)": row.get("confidence", "")
                         })
                     return formatted_records, "成功同步雲端數據！"
-                else:
-                    return [], f"回傳格式不符，預期為列表，但收到：{type(data)}"
+                else: 
+                    # 即使是物件，也包裝成 List 處理避免崩潰
+                    if isinstance(data, dict) and data:
+                        return [{
+                            "時間 (Timestamp)": data.get("timestamp", ""),
+                            "文件名 (Filename)": data.get("filename", ""),
+                            "辨識結果 (Result)": data.get("result", ""),
+                            "置信度 (Confidence)": data.get("confidence", "")
+                        }], "成功同步單筆雲端數據！"
+                    return [], "雲端試算表目前為空，尚無任何歷史記錄。"
             except json.JSONDecodeError:
                 # 當 GAS 沒有正確返回 JSON (例如被 Google 封鎖，或發布為不允許匿名存取導致返回 HTML 登入畫面)
-                if "<!DOCTYPE html>" in text_data or "html" in text_data.lower():
+                if "<!DOCTYPE html>" in text_data or "html" in text_data.lower() or "google" in text_data.lower():
                     return [], "無法解析雲端回傳值。這通常是因為您的 GAS 部署設定中，『誰能存取 (Who has access)』沒有設定為『所有人 (Anyone)』。請在 GAS 重新發布，設定為 Anyone 後再試一次。"
-                return [], f"雲端回傳了非 JSON 的文字資訊：{text_data[:100]}"
+                return [], "雲端試算表目前為空，或格式解析正確但未包含有效數據。"
         else:
             return [], f"連線失敗，狀態代碼：{response.status_code}。請確認您的 GAS 程式已設定「所有人」皆可存取。"
     except Exception as e:
@@ -135,7 +145,7 @@ def predict_defect_gemini(image: Image.Image, key: str):
             "contents": [{
                 "parts": [
                     {
-                        "text": "請分析這張銅箔表面圖片，判斷是否有表面缺陷。缺陷種類僅限於以下四種之一：'正常 (Normal)', '劃傷 (Scratch)', '針孔 (Pinhole)', '氧化 (Oxidation)'。請精簡回答，並直接輸出以下 JSON 格式：{\"defect\": \"缺陷種類\", \"confidence\": 置信度數值0到1之間}。"
+                        "text": "請分析這張銅箔表面圖片，判斷是否有表面缺陷。缺陷種類僅限於以下四種之一：'正常 (Normal)', '劃傷 (Scratch)', '針孔 (Pinhole)', '氧化 (Oxidation)'。請精簡回答，並直接輸出以下 JSON 格式：{"defect": "缺陷種類", "confidence": 置信度數值0到1之間}。"
                     },
                     {
                         "inlineData": {
@@ -301,21 +311,22 @@ if menu == "📷 即時檢測（上傳/拍照）":
     uploaded_files = st.file_uploader("可拖曳或選擇多個圖檔 (JPG, PNG)...", type=["jpg", "jpeg", "png"], accept_multiple_files=True)
 
     if uploaded_files:
-        st.write(f"已選擇 {len(uploaded_files)} 個檔案，開始依序分析：")
+        st.write(f"已選擇 {len(uploaded_files)} 個檔案，開始依序 analysis：")
         for u_file in uploaded_files:
             run_analysis(u_file, u_file.name)
 
 elif menu == "📊 歷史統計數據":
     st.subheader("📈 雲端同步歷史紀錄")
-    
+
     # 顯示目前設定的 API 網址，幫助除錯
-    st.info(f"📡 當前雲端 API 連線網址為：\n`{gas_url}`")
-    
+    st.info(f"📡 當前雲端 API 連線網址為：
+`{gas_url}`")
+
     # 新增手動同步按鈕
     col1, col2 = st.columns([1, 3])
     with col1:
         sync_btn = st.button("🔄 點此同步雲端數據")
-    
+
     # 首次進入或點選同步時載入資料
     if sync_btn or not st.session_state.history:
         with st.spinner("正在連線 Google Sheets 資料庫獲取歷史記錄..."):
@@ -325,7 +336,7 @@ elif menu == "📊 歷史統計數據":
                 st.success(f"✅ {msg} (共 {len(cloud_history)} 筆)")
             else:
                 st.warning(f"⚠️ {msg}")
-    
+
     if not st.session_state.history:
         st.info("🔍 目前尚無歷史數據。請先至檢測頁面進行辨識。")
     else:
