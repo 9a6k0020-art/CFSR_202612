@@ -104,7 +104,7 @@ def run_analysis(image_obj, name_label):
         if gas_url:
             try:
                 requests.post(gas_url, json={"timestamp": timestamp, "filename": name_label, "result": result, "confidence": f"{confidence*100:.1f}%"}, timeout=10)
-                st.toast("資料已自動同步至 Google Sheets！")
+                st.toast("資料已自動同步！")
             except:
                 pass
         st.markdown("</div>", unsafe_allow_html=True)
@@ -131,7 +131,7 @@ if menu == "📷 即時檢測":
             run_analysis(f, f.name)
 
 elif menu == "📊 歷史統計":
-    st.info("📊 歷史檢測記錄雲端同步系統（已連接 Google Sheets 資料庫）")
+    st.info("📊 歷史檢測記錄雲端同步系統（已連接資料庫）")
     if st.button("🔄 點此同步") or not st.session_state.history:
         cloud_history, msg = fetch_history_from_sheets()
         if cloud_history:
