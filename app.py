@@ -273,9 +273,14 @@ elif menu == "📊 歷史統計數據":
         st.dataframe(df)
 
         st.write("### 📊 缺陷類型分佈圖")
-        chart_data = df["辨識結果"].value_counts().reset_index()
-        chart_data.columns = ["辨識結果", "出現次數"]
-        chart_data = chart_data.set_index("辨識結果")
-        st.bar_chart(chart_data)
+        # 安全欄位檢查避免 KeyError
+        target_col = "辨識結果 (Result)"
+        if target_col in df.columns:
+            chart_data = df[target_col].value_counts().reset_index()
+            chart_data.columns = [target_col, "出現次數"]
+            chart_data = chart_data.set_index(target_col)
+            st.bar_chart(chart_data)
+        else:
+            st.warning("無法生成分佈圖：歷史紀錄中找不到對應的辨識欄位。")
 
 st.sidebar.info("💡 提示：本網頁已具備自適應版面（Responsive UI），於手機、平板與電腦皆能完美顯示。")
