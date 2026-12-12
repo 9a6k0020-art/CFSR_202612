@@ -94,7 +94,7 @@ def predict_defect_gemini(image: Image.Image, key: str):
             "contents": [{
                 "parts": [
                     {
-                        "text": "請分析這張銅箔表面圖片，判斷是否有表面缺陷。缺陷種類僅限於以下四種之一：'正常 (Normal)', '劃傷 (Scratch)', '針孔 (Pinhole)', '氧化 (Oxidation)'。請精簡回答，並直接輸出以下 JSON 格式：{"defect": "缺陷種類", "confidence": 置信度數值0到1之間}。"
+                        "text": "請分析這張銅箔表面圖片，判斷是否有表面缺陷。缺陷種類僅限於以下四種之一：'正常 (Normal)', '劃傷 (Scratch)', '針孔 (Pinhole)', '氧化 (Oxidation)'。請精簡回答，並直接輸出以下 JSON 格式：{\"defect\": \"缺陷種類\", \"confidence\": 置信度數值0到1之間}。"
                     },
                     {
                         "inlineData": {
