@@ -141,12 +141,13 @@ def predict_defect_gemini(image: Image.Image, key: str):
 
         url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={key}"
         headers = {"Content-Type": "application/json"}
-        # 轉義 JSON 內的引號避免字串中斷與 syntax 衝突
+        
+        # 修正 JSON 語法中的雙引號，在此使用逸出雙引號以免在大字串中斷裂
         payload = {
             "contents": [{
                 "parts": [
                     {
-                        "text": "請分析這張銅箔表面圖片，判斷是否有表面缺陷。缺陷種類僅限於以下四種之一：'正常 (Normal)', '劃傷 (Scratch)', '針孔 (Pinhole)', '氧化 (Oxidation)'。請精簡回答，並直接輸出以下 JSON 格式：{"defect": "缺陷種類", "confidence": 置信度數值0到1之間}。"
+                        "text": "請分析這張銅箔表面圖片，判斷是否有表面缺陷。缺陷種類僅限於以下四種之一：'正常 (Normal)', '劃傷 (Scratch)', '針孔 (Pinhole)', '氧化 (Oxidation)'。請精簡回答，並直接輸出以下 JSON 格式：{\"defect\": \"缺陷種類\", \"confidence\": 置信度數值0到1之間}。"
                     },
                     {
                         "inlineData": {
