@@ -6,6 +6,7 @@ import time
 import requests
 import io
 import base64
+import json
 from datetime import datetime
 
 # 設定網頁標題與版面
@@ -79,7 +80,7 @@ def image_to_base64(image: Image.Image):
     image.save(buffered, format="JPEG")
     return base64.b64encode(buffered.getvalue()).decode('utf-8')
 
-# 新增：從 Google Sheets 拉取歷史紀錄的 GET 方法
+# 安全偵測：從 Google Sheets 拉取歷史紀錄的 GET 方法
 def fetch_history_from_sheets():
     if not gas_url:
         return [], "請在側邊欄設定有效的 Google Apps Script 網址。"
@@ -87,20 +88,33 @@ def fetch_history_from_sheets():
         # 發送 GET 請求向 GAS 讀取資料
         response = requests.get(gas_url, timeout=12)
         if response.status_code == 200:
-            data = response.json()
-            if isinstance(data, list):
-                # 將雲端回傳資料格式化為 Pandas 支援的規格
-                formatted_records = []
-                for row in data:
-                    formatted_records.append({
-                        "時間 (Timestamp)": row.get("timestamp", ""),
-                        "文件名 (Filename)": row.get("filename", ""),
-                        "辨識結果 (Result)": row.get("result", ""),
-                        "置信度 (Confidence)": row.get("confidence", "")
-                    })
-                return formatted_records, "成功同步雲端數據！"
-            else:
-                return [], f"回傳格式不符，預期為陣列清單，但收到：{type(data)}"
+            text_data = response.text.strip()
+            if not text_data:
+                return [], "雲端試算表目前為空，尚無任何歷史記錄。"
+            
+            try:
+                data = json.loads(text_data)
+                if isinstance(data, list):
+                    if len(data) == 0:
+                        return [], "雲端試算表目前為空，尚無任何歷史記錄。"
+                    
+                    # 將雲端回傳資料格式化為 Pandas 支援的規格
+                    formatted_records = []
+                    for row in data:
+                        formatted_records.append({
+                            "時間 (Timestamp)": row.get("timestamp", ""),
+                            "文件名 (Filename)": row.get("filename", ""),
+                            "辨識結果 (Result)": row.get("result", ""),
+                            "置信度 (Confidence)": row.get("confidence", "")
+                        })
+                    return formatted_records, "成功同步雲端數據！"
+                else:
+                    return [], f"回傳格式不符，預期為列表，但收到：{type(data)}"
+            except json.JSONDecodeError:
+                # 當 GAS 沒有正確返回 JSON (例如被 Google 封鎖，或發布為不允許匿名存取導致返回 HTML 登入畫面)
+                if "<!DOCTYPE html>" in text_data or "html" in text_data.lower():
+                    return [], "無法解析雲端回傳值。這通常是因為您的 GAS 部署設定中，『誰能存取 (Who has access)』沒有設定為『所有人 (Anyone)』。請在 GAS 重新發布，設定為 Anyone 後再試一次。"
+                return [], f"雲端回傳了非 JSON 的文字資訊：{text_data[:100]}"
         else:
             return [], f"連線失敗，狀態代碼：{response.status_code}。請確認您的 GAS 程式已設定「所有人」皆可存取。"
     except Exception as e:
