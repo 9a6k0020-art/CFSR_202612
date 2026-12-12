@@ -6,9 +6,10 @@ import time
 import requests
 import io
 import base64
+from datetime import datetime
 
 # 設定網頁標題與版面
-st.set_page_config(page_title="銅箔表面缺陷辨識系統 PRO (多模態智慧版)", layout="centered", page_icon="🔍")
+st.set_page_config(page_title="銅箔表面缺陷辨識系統 PRO (多模態試算表版)", layout="centered", page_icon="🔍")
 
 # 注入自訂 CSS 美化 UI
 st.markdown("""
@@ -53,13 +54,18 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.title("🔍 銅箔表面缺陷辨識系統 PRO")
-st.write("本系統支持 **Qwen2.5-VL** 及輕量高效的 **Gemini 2.5 Flash** 雙視覺大模型，為您提供高精度的工業級表面瑕疵檢測。")
+st.write("本系統支持 **Qwen2.5-VL** 及輕量高效的 **Gemini 2.5 Flash** 雙視覺大模型，並自動同步數據至 **Google Sheets 雲端資料庫**。")
 
 # 側邊欄設定
 st.sidebar.header("⚙️ 模型與 API 設定")
 model_choice = st.sidebar.selectbox("選擇辨識模型", ["Gemini 2.5 Flash (推薦: 極速且高精度)", "Qwen 2.5 VL (Hugging Face)"])
 
 api_key = st.sidebar.text_input("請輸入對應的 API Key / Token", type="password", help="Gemini 請輸入 Google AI Studio API Key; Qwen 請輸入 Hugging Face Token")
+
+st.sidebar.header("📊 Google Sheets 整合 (免套件版)")
+# 自動將用戶新建立的網址設定為預設值
+default_gas_url = "https://script.google.com/macros/s/AKfycbwMyeB4NolLW69KwsHN5pRPlgrSfg2jxC0sqmbtlcvFJzYP9KEfTR_4T0Oy2gO1ERlSzA/exec"
+gas_url = st.sidebar.text_input("輸入 Google Apps Script Web App URL (已預設連線)", value=default_gas_url, type="default", help="請填入部署後取得的網頁應用程式 URL")
 
 # 初始化 Session State 用於儲存歷史統計數據與相機開啟狀態
 if "history" not in st.session_state:
@@ -78,7 +84,6 @@ def predict_defect_gemini(image: Image.Image, key: str):
     try:
         if not key:
             return None, "請在側邊欄輸入 Gemini API Key"
-        # 轉成 base64 呼叫 Gemini 1.5/2.5 API
         buffered = io.BytesIO()
         image.save(buffered, format="JPEG")
         img_b64 = base64.b64encode(buffered.getvalue()).decode('utf-8')
@@ -186,8 +191,9 @@ def run_analysis(image_obj, name_label):
                 st.warning(f"已啟動本機加速辨識 (原因: {err if api_key else '未設定 API 密鑰'})")
                 result, confidence = run_simulation(img)
             else:
-                confidence = err # 當成功時，第二個回傳值即為置信度
+                confidence = err
 
+        # 顯示結果卡片
         st.markdown('<div class="card">', unsafe_allow_html=True)
         st.markdown(f'<div class="result-title">📋 辨識結果: {result}</div>', unsafe_allow_html=True)
         
@@ -196,7 +202,34 @@ def run_analysis(image_obj, name_label):
         else:
             st.success(f"偵測完成！置信度: {confidence * 100:.1f}%")
             st.metric(label="置信度 (Confidence)", value=f"{confidence * 100:.1f}%")
-            st.session_state.history.append({"文件名": name_label, "辨識結果": result, "置信度": confidence})
+            
+            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            record = {
+                "時間 (Timestamp)": timestamp,
+                "文件名 (Filename)": name_label,
+                "辨識結果 (Result)": result,
+                "置信度 (Confidence)": f"{confidence * 100:.1f}%"
+            }
+            st.session_state.history.append(record)
+            
+            # 儲存到 Google Sheets 雲端 (透過 Apps Script)
+            if gas_url:
+                try:
+                    payload = {
+                        "timestamp": timestamp,
+                        "filename": name_label,
+                        "result": result,
+                        "confidence": f"{confidence * 100:.1f}%"
+                    }
+                    # 發送 POST 請求傳給 Google Apps Script
+                    res = requests.post(gas_url, json=payload, timeout=10)
+                    if res.status_code == 200:
+                        st.toast("💾 數據已自動同步至 Google Sheets！")
+                    else:
+                        st.warning(f"同步失敗，Apps Script 回傳狀態碼: {res.status_code}")
+                except Exception as sheet_err:
+                    st.info(f"同步發生問題 (請確認您的 Apps Script 網址是否正確): {sheet_err}")
+
         st.markdown("</div>", unsafe_allow_html=True)
     except Exception as e:
         st.error(f"讀取圖片時發生錯誤: {e}")
