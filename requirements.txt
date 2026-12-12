@@ -1,15 +1,7 @@
-# 更新 requirements.txt，加入 streamlit-gsheets 支援
-requirements_content = """streamlit
+streamlit
 pandas
 numpy
 Pillow
 matplotlib
 seaborn
 requests
-st-gsheets-connection
-"""
-
-with open('requirements.txt', 'w', encoding='utf-8') as f:
-    f.write(requirements_content)
-
-print("requirements.txt 已成功更新，加入了 st-gsheets-connection 支援！")
