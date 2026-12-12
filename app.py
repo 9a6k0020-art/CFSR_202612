@@ -63,8 +63,8 @@ model_choice = st.sidebar.selectbox("選擇辨識模型", ["Gemini 2.5 Flash (�
 api_key = st.sidebar.text_input("請輸入對應的 API Key / Token", type="password", help="Gemini 請輸入 Google AI Studio API Key; Qwen 請輸入 Hugging Face Token")
 
 st.sidebar.header("📊 Google Sheets 整合 (免套件版)")
-# 自動將用戶新建立的網址設定為預設值
-default_gas_url = "https://script.google.com/macros/s/AKfycbwMyeB4NolLW69KwsHN5pRPlgrSfg2jxC0sqmbtlcvFJzYP9KEfTR_4T0Oy2gO1ERlSzA/exec"
+# 自動將用戶最新建立的網址設定為預設值
+default_gas_url = "https://script.google.com/macros/s/AKfycbxn1832ss6vjU5Z-YI0UDkVa-g9SoQLIykK-MarpZpzzKX6pS2xlSio8H-V36Ri4N3jKg/exec"
 gas_url = st.sidebar.text_input("輸入 Google Apps Script Web App URL (已預設連線)", value=default_gas_url, type="default", help="請填入部署後取得的網頁應用程式 URL")
 
 # 初始化 Session State 用於儲存歷史統計數據與相機開啟狀態
