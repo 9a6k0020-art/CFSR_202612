@@ -30,7 +30,7 @@ if "use_camera" not in st.session_state:
 # 頂部視覺強化：放大的彩色/陰影圖示 Logo
 st.markdown('<div class="custom-logo-icon">🔍</div>', unsafe_allow_html=True)
 st.markdown('<div class="custom-logo-title">銅箔表面缺陷辨識系統 PRO</div>', unsafe_allow_html=True)
-st.write("<div style='text-align: center; color: #4B5563; margin-bottom: 25px;'>本系統支持 <b>Qwen2.5-VL</b> 及輕量高效的 <b>Gemini 2.5 Flash</b> 雙視覺大模型，並自動同步數據至 <b>Google Sheets 雲端資料庫</b>。</div>", unsafe_allow_html=True)
+st.write("<div style='text-align: center; color: #4B5563; margin-bottom: 25px;'>本系統支持 <b>Qwen2.5-VL</b> 及輕量高效的 <b>Gemini 2.5 Flash</b> 雙視覺大模型，並自動同步數據至 <b>雲端資料庫</b>。</div>", unsafe_allow_html=True)
 
 # 側邊欄按鈕切換設定
 st.sidebar.header("⚙️ 功能導覽")
@@ -120,7 +120,7 @@ def run_analysis(image_obj, name_label):
         if gas_url:
             try:
                 requests.post(gas_url, json={"timestamp": timestamp, "filename": name_label, "result": result, "confidence": f"{confidence*100:.1f}%"}, timeout=10)
-                st.toast("資料已自動同步至 Google Sheets！")
+                st.toast("資料已自動同步！")
             except:
                 pass
         st.markdown("</div>", unsafe_allow_html=True)
@@ -151,7 +151,7 @@ if st.session_state.current_page == "即時檢測":
 elif st.session_state.current_page == "歷史統計":
     st.markdown("--- ")
     st.subheader("📊 歷史統計統計與分佈")
-    st.info("📊 歷史檢測記錄雲端同步系統（已連接 Google Sheets 資料庫）")
+    st.info("📊 歷史檢測記錄雲端同步系統（已連接資料庫）")
     if st.button("🔄 點此同步", use_container_width=True) or not st.session_state.history:
         cloud_history, msg = fetch_history_from_sheets()
         if cloud_history:
