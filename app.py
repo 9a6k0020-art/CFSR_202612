@@ -4,9 +4,9 @@ import numpy as np
 from PIL import Image
 import requests
 import io
-import base64
 import json
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 # ==========================================
 # 1. 網頁初始化
@@ -53,8 +53,7 @@ st.markdown(
 st.markdown(
     '''
     <div class="custom-description">
-        本系統支援 <b>Qwen2.5-VL</b> 及輕量高效的
-        <b>Gemini 2.5 Flash</b> 雙視覺大模型，
+        本系統採用 <b>CLIP + ONNX</b> 零樣本視覺分類模型，
         並自動同步數據至
         <b>Google Sheets 雲端資料庫</b>。
     </div>
@@ -88,14 +87,14 @@ st.sidebar.header("⚙️ 模型設定")
 
 model_choice = st.sidebar.selectbox(
     "選擇辨識模型",
-    ["Gemini 2.5 Flash", "Qwen 2.5 VL"]
+    ["CLIP ViT-B/32（免 KEY）"]
 )
 
 # ==========================================
 # 5. API 與 Google Sheets 設定
 # ==========================================
 
-api_key = ""
+st.sidebar.caption("CPU 本機推論｜首次辨識需下載模型｜無需 API Key")
 
 gas_url = "https://script.google.com/macros/s/AKfycbxGrq40xMuAGMXG7PKx3RAKrez5Y3p3uocBT1CwHfqpWRFIVayeBxS_-8By7QErY7fhLg/exec"
 
@@ -133,185 +132,98 @@ def fetch_history_from_sheets():
         return [], str(e)
 
 # ==========================================
-# 7. Gemini AI 辨識
+# 7. CLIP ONNX 真實模型推論
 # ==========================================
+LABELS = [
+    ("正常 (Normal)", "a close-up photo of smooth clean copper foil without defects"),
+    ("劃傷 (Scratch)", "a close-up photo of copper foil with linear scratches"),
+    ("針孔 (Pinhole)", "a close-up photo of copper foil with tiny pinholes"),
+    ("氧化 (Oxidation)", "a close-up photo of oxidized tarnished copper foil"),
+    ("皺褶 (Wrinkle)", "a close-up photo of wrinkled copper foil"),
+    ("污漬 (Stain)", "a close-up photo of copper foil with stains or dirt"),
+    ("非銅箔 (Not Copper Foil)", "a photo of an object or material other than copper foil"),
+]
 
-def predict_defect_gemini(image: Image.Image, key: str):
-    try:
-        if not key:
-            return None, "需要 Gemini API Key"
-        buffered = io.BytesIO()
-        image.convert("RGB").save(
-            buffered,
-            format="JPEG"
-        )
-        img_b64 = base64.b64encode(
-            buffered.getvalue()
-        ).decode("utf-8")
-        url = (
-            "https://generativelanguage.googleapis.com/"
-            "v1beta/models/gemini-2.5-flash:"
-            f"generateContent?key={key}"
-        )
-        headers = {
-            "Content-Type": "application/json"
-        }
-        prompt = (
-            '請分析銅箔表面圖片，判斷是否有表面缺陷。'
-            '缺陷種類僅限於以下四種之一：'
-            '"Normal", "Scratch", "Pinhole", "Oxidation"。'
-            '請回傳 JSON: '
-            '{ "defect": "缺陷名稱", "confidence": 0.95 }'
-        )
-        payload = {
-            "contents": [
-                {
-                    "parts": [
-                        {
-                            "text": prompt
-                        },
-                        {
-                            "inlineData": {
-                                "mimeType": "image/jpeg",
-                                "data": img_b64
-                            }
-                        }
-                    ]
-                }
-            ]
-        }
-        res = requests.post(
-            url,
-            headers=headers,
-            json=payload,
-            timeout=15
-        )
-        if res.status_code == 200:
-            text = res.json()[
-                "candidates"
-            ][0]["content"]["parts"][0]["text"].lower()
-            if "scratch" in text:
-                return "劃傷 (Scratch)", 0.94
-            elif "pinhole" in text:
-                return "針孔 (Pinhole)", 0.91
-            elif "oxidation" in text:
-                return "氧化 (Oxidation)", 0.95
-            return "正常 (Normal)", 0.98
-        return None, "API連線失敗"
-    except Exception as e:
-        return None, str(e)
+@st.cache_resource(show_spinner=False)
+def load_clip():
+    import onnxruntime as ort
+    from huggingface_hub import hf_hub_download
+    from tokenizers import Tokenizer
+    repo = "Xenova/clip-vit-base-patch32"
+    def download(name):
+        return hf_hub_download(repo_id=repo, filename=name, token=False)
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = 2
+    opts.inter_op_num_threads = 1
+    opts.enable_cpu_mem_arena = False
+    opts.enable_mem_pattern = False
+    tokenizer = Tokenizer.from_file(download("tokenizer.json"))
+    tokenizer.enable_truncation(max_length=77)
+    tokenizer.enable_padding(length=77, pad_id=49407, pad_token="<|endoftext|>")
+    enc = tokenizer.encode_batch([prompt for _, prompt in LABELS])
+    ids = np.asarray([e.ids for e in enc], dtype=np.int64)
+    masks = np.asarray([e.attention_mask for e in enc], dtype=np.int64)
+    text_session = ort.InferenceSession(download("onnx/text_model_quantized.onnx"), sess_options=opts, providers=["CPUExecutionProvider"])
+    candidates = {"input_ids": ids, "attention_mask": masks, "position_ids": np.broadcast_to(np.arange(77, dtype=np.int64), ids.shape).copy()}
+    feed = {i.name: candidates[i.name] for i in text_session.get_inputs()}
+    text = text_session.run(["text_embeds"], feed)[0]
+    text = text / np.maximum(np.linalg.norm(text, axis=1, keepdims=True), 1e-12)
+    del text_session
+    vision = ort.InferenceSession(download("onnx/vision_model_quantized.onnx"), sess_options=opts, providers=["CPUExecutionProvider"])
+    return vision, text
 
-# ==========================================
-# 8. 原有模擬辨識功能
-# ==========================================
 
-def run_simulation(image: Image.Image):
-    hash_val = int(
-        np.mean(
-            np.array(image.convert("RGB"))
-        )
-    ) % 4
-    defects = {
-        0: ("正常 (Normal)", 0.97),
-        1: ("劃傷 (Scratch)", 0.91),
-        2: ("針孔 (Pinhole)", 0.88),
-        3: ("氧化 (Oxidation)", 0.93)
-    }
-    return defects.get(
-        hash_val,
-        ("正常 (Normal)", 0.95)
-    )
+def predict_clip(image):
+    from PIL import ImageOps
+    vision, text = load_clip()
+    img = ImageOps.fit(ImageOps.exif_transpose(image).convert("RGB"), (224, 224), method=Image.Resampling.BICUBIC)
+    pixels = np.asarray(img, dtype=np.float32) / 255.0
+    pixels = (pixels - np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32)) / np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
+    pixels = np.ascontiguousarray(pixels.transpose(2, 0, 1)[None])
+    emb = vision.run(["image_embeds"], {"pixel_values": pixels})[0]
+    emb = emb / np.maximum(np.linalg.norm(emb, axis=1, keepdims=True), 1e-12)
+    scores = (emb @ text.T)[0]
+    order = np.argsort(scores)[::-1]
+    best = int(order[0])
+    # 示範用拒判門檻，尚未以銅箔資料校準。
+    uncertain = float(scores[best] - scores[order[1]]) < 0.02
+    result = "無法判定 (Uncertain)" if uncertain else LABELS[best][0]
+    return result, float(scores[best]), [(LABELS[int(i)][0], float(scores[i])) for i in order[:3]]
+
 
 # ==========================================
 # 9. 執行圖片辨識
 # ==========================================
-
 def run_analysis(image_obj, name_label):
     try:
+        image_obj.seek(0)
         img = Image.open(image_obj)
-        st.image(
-            img,
-            caption=name_label,
-            use_container_width=True
-        )
-        with st.spinner("AI 正在分析圖片，請稍候..."):
-            if "Gemini" in model_choice:
-                result, err = predict_defect_gemini(
-                    img,
-                    api_key
-                )
-            else:
-                result, err = None, "Qwen 尚未串接"
-            is_simulation = result is None
-            if is_simulation:
-                result, confidence = run_simulation(img)
-            else:
-                confidence = err
-
-        # 使用原生 Streamlit 容器建立結果卡片
+        st.image(img, caption=name_label, use_container_width=True)
+        with st.spinner("AI 正在分析圖片，首次執行需下載模型，請稍候..."):
+            result, score, ranking = predict_clip(img)
         with st.container(border=True):
-            st.markdown(
-                f'<div class="result-title">辨識結果：{result}</div>',
-                unsafe_allow_html=True
-            )
-            if is_simulation:
-                st.warning(
-                    "目前為模擬辨識結果，非真實 AI 判定。"
-                )
-                st.caption(str(err))
-                st.info(
-                    f"模擬置信度：{confidence * 100:.1f}%"
-                )
-            else:
-                st.success(
-                    f"置信度：{confidence * 100:.1f}%"
-                )
-                st.caption(
-                    "目前置信度為程式預設值，非模型實測機率。"
-                )
-
-        # 模擬結果不寫入正式歷史資料
-        if is_simulation:
+            st.markdown(f'<div class="result-title">辨識結果：{result}</div>', unsafe_allow_html=True)
+            st.write(f"最高圖文相似度：{score:.3f}")
+            st.caption("CLIP 餘弦相似度不是準確率或置信機率；分類僅供專題測試。")
+            st.dataframe(pd.DataFrame(ranking, columns=["候選分類", "相似度"]), hide_index=True, use_container_width=True)
+        if result in ("非銅箔 (Not Copper Foil)", "無法判定 (Uncertain)"):
+            st.warning("此圖片不納入正式銅箔統計，請人工確認。")
             return
-
-        timestamp = datetime.now().strftime(
-            "%Y-%m-%d %H:%M:%S"
-        )
-        record = {
-            "時間 (Timestamp)": timestamp,
-            "文件名 (Filename)": name_label,
-            "辨識結果 (Result)": result,
-            "置信度 (Confidence)": (
-                f"{confidence * 100:.1f}%"
-            )
-        }
+        timestamp = datetime.now(ZoneInfo("Asia/Taipei")).strftime("%Y-%m-%d %H:%M:%S")
+        # 沿用原 GAS 欄位，明確標示新數值不是置信度。
+        confidence = f"CLIP 相似度 {score:.3f}"
+        record = {"時間 (Timestamp)": timestamp, "文件名 (Filename)": name_label, "辨識結果 (Result)": result, "置信度 (Confidence)": confidence}
         st.session_state.history.append(record)
-
-        # 同步 Google Sheets
         if gas_url:
             try:
-                response = requests.post(
-                    gas_url,
-                    json={
-                        "timestamp": timestamp,
-                        "filename": name_label,
-                        "result": result,
-                        "confidence": (
-                            f"{confidence * 100:.1f}%"
-                        )
-                    },
-                    timeout=10
-                )
+                response = requests.post(gas_url, json={"timestamp": timestamp, "filename": name_label, "result": result, "confidence": confidence}, timeout=10)
                 response.raise_for_status()
-                st.toast(
-                    "Google Sheets 同步請求已完成！"
-                )
+                st.toast("Google Sheets 同步請求已完成！")
             except Exception as e:
-                st.warning(
-                    f"雲端同步失敗：{e}"
-                )
+                st.warning(f"雲端同步失敗：{e}")
     except Exception as e:
-        st.error(f"圖片處理失敗：{e}")
+        st.error(f"AI 辨識失敗：{e}")
+        st.caption("未產生模擬結果，也未寫入歷史紀錄。")
 
 # ==========================================
 # 10. 即時檢測頁面
