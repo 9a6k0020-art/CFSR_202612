@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 # ==========================================
 
 st.set_page_config(
-    page_title="銅箔表面缺陷辨識系統 PRO",
+    page_title="銅箔表面缺陷辨識系統",
     layout="centered",
     page_icon="🔍",
     initial_sidebar_state="collapsed"
