@@ -55,7 +55,7 @@ st.markdown(
     <div class="custom-description">
         本系統採用 <b>CLIP + ONNX</b> 零樣本視覺分類模型，
         並自動同步數據至
-        <b>Google Sheets 雲端資料庫</b>。
+        <b>雲端資料庫</b>。
     </div>
     ''',
     unsafe_allow_html=True
@@ -186,7 +186,7 @@ def predict_clip(image):
     order = np.argsort(scores)[::-1]
     best = int(order[0])
     # 示範用拒判門檻，尚未以銅箔資料校準。
-    uncertain = float(scores[best] - scores[order[1]]) < 0.02
+    uncertain = float(scores[best] - scores[order[1]]) < 0.005
     result = "無法判定 (Uncertain)" if uncertain else LABELS[best][0]
     return result, float(scores[best]), [(LABELS[int(i)][0], float(scores[i])) for i in order[:3]]
 
@@ -218,7 +218,7 @@ def run_analysis(image_obj, name_label):
             try:
                 response = requests.post(gas_url, json={"timestamp": timestamp, "filename": name_label, "result": result, "confidence": confidence}, timeout=10)
                 response.raise_for_status()
-                st.toast("Google Sheets 同步請求已完成！")
+                st.toast("同步請求已完成！")
             except Exception as e:
                 st.warning(f"雲端同步失敗：{e}")
     except Exception as e:
@@ -286,7 +286,7 @@ elif st.session_state.current_page == "歷史統計":
     st.divider()
     st.subheader("📊 歷史統計與缺陷分佈")
     st.info(
-        "歷史檢測記錄雲端同步系統 — Google Sheets"
+        "歷史檢測記錄雲端同步系統"
     )
     sync_clicked = st.button(
         "🔄 同步雲端資料",
